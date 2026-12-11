@@ -162,9 +162,18 @@ router.post('/order', orderLimiter, async (req, res) => {
     memoryOrders.set(orderRef, plainOrder);
 
     // Send official e-ticket confirmation email with embedded QR code
-    sendTicketConfirmationEmail(plainOrder).catch(err => {
-      console.warn('⚠️ Background email dispatch error for order:', orderRef, err.message);
-    });
+    // On serverless (Vercel), await dispatch before response so the function isn't terminated mid-SMTP
+    if (process.env.VERCEL) {
+      try {
+        await sendTicketConfirmationEmail(plainOrder);
+      } catch (err) {
+        console.warn('⚠️ Serverless email dispatch error for order:', orderRef, err.message);
+      }
+    } else {
+      sendTicketConfirmationEmail(plainOrder).catch(err => {
+        console.warn('⚠️ Background email dispatch error for order:', orderRef, err.message);
+      });
+    }
 
     // 6. PayHere Gateway parameters
     const merchantId = process.env.PAYHERE_MERCHANT_ID || '1220000'; // Default PayHere Sandbox Merchant ID
@@ -308,9 +317,18 @@ router.post('/payhere-notify', async (req, res) => {
       }
 
       console.log(`✅ Order ${order_id} VERIFIED successfully. QR Code generated & tickets quantity deducted.`);
-      sendTicketConfirmationEmail(order.toObject ? order.toObject() : order).catch(err => {
-        console.warn('⚠️ Background IPN email dispatch error for order:', order_id, err.message);
-      });
+      const ipnOrder = order.toObject ? order.toObject() : order;
+      if (process.env.VERCEL) {
+        try {
+          await sendTicketConfirmationEmail(ipnOrder);
+        } catch (err) {
+          console.warn('⚠️ Serverless IPN email dispatch error for order:', order_id, err.message);
+        }
+      } else {
+        sendTicketConfirmationEmail(ipnOrder).catch(err => {
+          console.warn('⚠️ Background IPN email dispatch error for order:', order_id, err.message);
+        });
+      }
       return res.status(200).send('Payment Verified');
     }
 
@@ -446,9 +464,17 @@ router.post('/verify-sandbox', async (req, res) => {
     }
 
     const verifiedOrder = order.toObject ? order.toObject() : (updatedLocal || order);
-    sendTicketConfirmationEmail(verifiedOrder).catch(err => {
-      console.warn('⚠️ Background sandbox email dispatch error for order:', orderRef, err.message);
-    });
+    if (process.env.VERCEL) {
+      try {
+        await sendTicketConfirmationEmail(verifiedOrder);
+      } catch (err) {
+        console.warn('⚠️ Serverless sandbox email dispatch error for order:', orderRef, err.message);
+      }
+    } else {
+      sendTicketConfirmationEmail(verifiedOrder).catch(err => {
+        console.warn('⚠️ Background sandbox email dispatch error for order:', orderRef, err.message);
+      });
+    }
 
     res.json({
       success: true,

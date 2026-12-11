@@ -5,7 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { connectDB, startAutoReconnect } from './config/db.js';
+import { connectDB, startAutoReconnect, isDbConnected } from './config/db.js';
 
 import publicRoutes from './routes/public.js';
 import ticketRoutes from './routes/tickets.js';
@@ -42,6 +42,15 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const uploadDir = path.resolve(rootDir, 'public/uploads');
 app.use('/uploads', express.static(uploadDir));
 
+// Ensure store & MongoDB are initialized on every serverless cold start
+app.use('/api', async (req, res, next) => {
+  localStore.getStore();
+  if (!isDbConnected() && process.env.MONGODB_URI && process.env.USE_LOCAL_DB !== 'true') {
+    await connectDB();
+  }
+  next();
+});
+
 // API Routes Mount
 app.use('/api', publicRoutes);
 app.use('/api/tickets', ticketRoutes);
@@ -63,6 +72,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     service: 'Battle of the Maroons Official Backend API',
+    dbConnected: isDbConnected(),
     timestamp: new Date().toISOString()
   });
 });
@@ -86,7 +96,7 @@ if (process.env.NODE_ENV === 'production' || fs.existsSync(distDir)) {
   });
 }
 
-// Start Server & Connect MongoDB
+// Start Server & Connect MongoDB (Persistent Node.js / Local / Render only; Vercel exports app)
 async function startServer() {
   localStore.getStore();
   await connectDB();
@@ -104,4 +114,8 @@ async function startServer() {
   });
 }
 
-startServer();
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

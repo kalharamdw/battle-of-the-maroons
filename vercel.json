@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30,
+      "includeFiles": "server/data/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/scanner",
+      "destination": "/scanner.html"
+    },
+    {
+      "source": "/gate-scanner",
+      "destination": "/scanner.html"
+    },
+    {
+      "source": "/gate",
+      "destination": "/scanner.html"
+    }
+  ]
+}

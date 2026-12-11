@@ -2,10 +2,14 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 
-// Ensure public/uploads directory exists
-const uploadDir = path.resolve('public/uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+// Ensure upload directory exists (use /tmp/uploads on Vercel read-only filesystem)
+const uploadDir = process.env.VERCEL ? '/tmp/uploads' : path.resolve('public/uploads');
+try {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+} catch (err) {
+  console.warn('⚠️ Could not create upload directory:', err.message);
 }
 
 const storage = multer.diskStorage({

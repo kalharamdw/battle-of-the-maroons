@@ -12,7 +12,9 @@ import { galleryItems as defaultGallery } from '../../src/data/gallery.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, '../data');
-const STORE_FILE = path.join(DATA_DIR, 'store.json');
+const READ_STORE_FILE = path.join(DATA_DIR, 'store.json');
+const WRITE_DATA_DIR = process.env.VERCEL ? '/tmp/bom-data' : DATA_DIR;
+const STORE_FILE = path.join(WRITE_DATA_DIR, 'store.json');
 
 const defaultCategories = [
   { id: "grandstand", code: "grandstand", name: "Grandstand Upper Deck", price: 2500, description: "Panoramic elevated view of the SSC pitch, shaded seating.", availableCount: 500, totalCapacity: 500, maxPerOrder: 10, soldCount: 0, reservedCount: 0, isActive: true },
@@ -140,17 +142,25 @@ let store = null;
 function initStore() {
   if (store) return store;
 
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(WRITE_DATA_DIR)) {
+      fs.mkdirSync(WRITE_DATA_DIR, { recursive: true });
+    }
+  } catch (e) {
+    // Ignore read-only filesystem errors on serverless environments
   }
 
-  if (fs.existsSync(STORE_FILE)) {
-    try {
-      const raw = fs.readFileSync(STORE_FILE, 'utf-8');
-      store = JSON.parse(raw);
-      return store;
-    } catch (e) {
-      console.warn('⚠️ Could not parse existing store.json, re-initializing from defaults.');
+  // Prefer writable store file (e.g. /tmp on Vercel), fall back to bundled store.json
+  const candidateFiles = STORE_FILE === READ_STORE_FILE ? [STORE_FILE] : [STORE_FILE, READ_STORE_FILE];
+  for (const file of candidateFiles) {
+    if (fs.existsSync(file)) {
+      try {
+        const raw = fs.readFileSync(file, 'utf-8');
+        store = JSON.parse(raw);
+        return store;
+      } catch (e) {
+        console.warn('⚠️ Could not parse existing store.json, trying fallback.');
+      }
     }
   }
 
@@ -214,12 +224,14 @@ function initStore() {
 
 function saveStore() {
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(WRITE_DATA_DIR)) {
+      fs.mkdirSync(WRITE_DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf-8');
   } catch (err) {
-    console.error('❌ Failed to save store.json:', err.message);
+    if (!process.env.VERCEL) {
+      console.error('❌ Failed to save store.json:', err.message);
+    }
   }
 }
 

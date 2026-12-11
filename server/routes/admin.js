@@ -633,9 +633,18 @@ router.patch('/orders/:id/status', verifyAdminToken, async (req, res) => {
       if (qrCodeData) order.qrCodeData = qrCodeData;
       if (status === 'VERIFIED') {
         order.verifiedAt = new Date();
-        sendTicketConfirmationEmail(order.toObject ? order.toObject() : order).catch(err => {
-          console.warn('Admin verified email dispatch error:', err.message);
-        });
+        const plainAdminOrder = order.toObject ? order.toObject() : order;
+        if (process.env.VERCEL) {
+          try {
+            await sendTicketConfirmationEmail(plainAdminOrder);
+          } catch (err) {
+            console.warn('Admin verified serverless email dispatch error:', err.message);
+          }
+        } else {
+          sendTicketConfirmationEmail(plainAdminOrder).catch(err => {
+            console.warn('Admin verified email dispatch error:', err.message);
+          });
+        }
       }
       await order.save();
 
