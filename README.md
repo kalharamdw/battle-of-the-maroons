@@ -258,5 +258,3 @@ The frontend architecture uses centralized JavaScript data modules (`src/data/*.
 ---
 
 *Battle of the Maroons Joint Committee — Ananda College Old Boys' Association & Nalanda College Old Boys' Association.*
-#   b a t t l e - o f - t h e - m a r o o n s  
- 
